@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sparkhound Time</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="bolt">⚡</span><span class="spark">spark</span><span class="hound">hound</span><span class="product">TIME</span></div>
+    <div id="modeBadge" class="mode-badge" hidden></div>
+    <div class="spacer"></div>
+    <div class="user-menu">
+      <button id="userBtn" class="avatar-btn" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="userAvatar"></span></button>
+      <div id="userDropdown" class="dropdown" hidden>
+        <div class="dropdown-head"><strong id="userName"></strong><small id="userEmail"></small></div>
+        <form method="post" action="/logout"><button class="dropdown-item">Log out</button></form>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar">
+      <a href="#timesheet" data-view="timesheet" class="nav-item active"><span class="ico">▦</span><span>Timesheet</span></a>
+      <a href="#outbox" data-view="outbox" class="nav-item" id="outboxNav" hidden><span class="ico">⇪</span><span>Halo outbox</span></a>
+    </nav>
+
+    <main class="content">
+      <!-- TIMESHEET -->
+      <section id="view-timesheet">
+        <div class="page-head">
+          <h1>Timesheet</h1>
+          <div class="page-tools">
+            <label id="teammateWrap" class="teammate" hidden>
+              <span>Teammate</span>
+              <select id="teammateSelect"></select>
+            </label>
+            <div class="week-picker">
+              <button id="prevWeek" class="icon-btn" title="Previous week" aria-label="Previous week">‹</button>
+              <button id="weekLabel" class="week-label" title="Pick a week"></button>
+              <input id="weekInput" type="date" class="sr-only" tabindex="-1">
+              <button id="nextWeek" class="icon-btn" title="Next week" aria-label="Next week">›</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="proxyBanner" class="banner info" hidden></div>
+        <div id="statusBanner" class="banner" hidden></div>
+
+        <div class="card">
+          <div class="table-scroll">
+            <table class="sheet" id="sheet">
+              <thead id="sheetHead"></thead>
+              <tbody id="sheetBody"></tbody>
+              <tfoot id="sheetFoot"></tfoot>
+            </table>
+          </div>
+          <div class="sheet-actions">
+            <div class="left">
+              <button id="addRow" class="link-btn">+ Add new row</button>
+              <button id="copyLastWeek" class="ghost-btn">Copy last week</button>
+            </div>
+            <div class="right">
+              <span id="saveState" class="save-state"></span>
+              <button id="submitBtn" class="primary-btn">Submit to Halo</button>
+            </div>
+          </div>
+        </div>
+        <p class="hint">Type durations like <kbd>8</kbd>, <kbd>1:30</kbd>, <kbd>1.5</kbd>, <kbd>90m</kbd> or <kbd>1h 15m</kbd>. Click the note icon in a cell to describe the work. Changes save automatically.</p>
+      </section>
+
+      <!-- OUTBOX (mock mode) -->
+      <section id="view-outbox" hidden>
+        <div class="page-head">
+          <h1>Halo outbox <small class="muted">mock mode</small></h1>
+          <div class="page-tools"><button id="refreshOutbox" class="ghost-btn">Refresh</button></div>
+        </div>
+        <p class="hint">Halo isn't connected yet, so every request the app would send to the HaloPSA API is recorded here, payload included. Put <code>#fail</code> in a note to simulate Halo rejecting an entry.</p>
+        <div id="outboxList"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Project picker -->
+  <div id="projectPicker" class="popover picker" hidden>
+    <input id="projectSearch" type="search" placeholder="Find project or task..." autocomplete="off">
+    <div id="projectList" class="picker-list"></div>
+  </div>
+
+  <!-- Cell note editor -->
+  <div id="notePopover" class="popover note-pop" hidden>
+    <div class="note-head"><strong id="noteTitle"></strong><small id="noteSub" class="muted"></small></div>
+    <label class="field"><span>Duration</span><input id="noteHours" type="text" placeholder="0:00" autocomplete="off"></label>
+    <label class="field"><span>Notes</span><textarea id="noteText" rows="4" placeholder="What did you work on?"></textarea></label>
+    <div id="noteSync" class="note-sync"></div>
+    <div class="note-actions"><button id="noteCancel" class="ghost-btn">Cancel</button><button id="noteSave" class="primary-btn">Save</button></div>
+  </div>
+
+  <!-- Confirm dialog -->
+  <dialog id="confirmDialog" class="dialog">
+    <form method="dialog">
+      <h2 id="confirmTitle"></h2>
+      <div id="confirmBody"></div>
+      <div class="dialog-actions">
+        <button value="cancel" class="ghost-btn">Cancel</button>
+        <button value="ok" id="confirmOk" class="primary-btn">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

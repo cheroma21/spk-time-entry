@@ -1,0 +1,22 @@
+{
+  "name": "spk-time-entry",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sparkhound internal timesheet (time.sparkhound.com) backed by HaloPSA",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@azure/msal-node": "^2.16.3",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-session": "^1.19.0"
+  }
+}
