@@ -104,8 +104,8 @@ const initials = (n) => n.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toU
 
 function page(title, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · Sparkhound Time</title><link rel="stylesheet" href="/styles.css"></head>
-<body class="auth"><main class="auth-card"><div class="brand"><span class="bolt">⚡</span><span class="spark">spark</span><span class="hound">hound</span><span class="product">TIME</span></div>
+<title>${esc(title)} · Sparkhound Time</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&display=swap"><link rel="stylesheet" href="/styles.css"></head>
+<body class="auth"><main class="auth-card"><div class="brand"><span class="lockup"><img src="/assets/sparkhound-logo-white.png" alt="Sparkhound" width="584" height="131"><span class="subrow" aria-hidden="true"><span class="rule"></span><span class="subbrand"><span>T</span><span>I</span><span>M</span><span>E</span></span></span></span></div>
 <h1>${esc(title)}</h1>${body}</main></body></html>`;
 }
 

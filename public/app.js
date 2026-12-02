@@ -183,7 +183,7 @@ function renderToolbar() {
   $('#copyLastWeek').disabled = locked;
   const submit = $('#submitBtn');
   submit.disabled = locked;
-  submit.textContent = state.sheet.status === 'error' ? 'Retry submit' : locked ? 'Submitted' : 'Submit to Halo';
+  submit.textContent = state.sheet.status === 'error' ? 'Retry submit' : locked ? 'Submitted' : 'Submit for approval';
   setSaveState(state.sheet.updatedAt ? `Last saved ${new Date(state.sheet.updatedAt).toLocaleString()}` : '');
 }
 
@@ -203,7 +203,7 @@ function renderBody() {
     return;
   }
   if (!state.projects.length && !sheetLocked()) {
-    body.innerHTML = `<tr class="empty-row"><td colspan="${state.dates.length + 3}">No open Halo projects are assigned to this person, so there is nothing to log time against.</td></tr>`;
+    body.innerHTML = `<tr class="empty-row"><td colspan="${state.dates.length + 3}">No open Halo project tasks are assigned to this person, so there is nothing to log time against.</td></tr>`;
     return;
   }
   body.innerHTML = rows.map((row) => rowHtml(row)).join('');
@@ -222,7 +222,7 @@ function rowHtml(row) {
   } else if (row.projectId) {
     label = `<span class="dot" style="background:#999"></span><span class="ptext"><span class="pname">Halo #${row.taskId || row.projectId}</span><span class="pclient">No longer assigned</span></span>`;
   } else {
-    label = '<span>Select project</span>';
+    label = '<span>Select task</span>';
   }
   const cells = state.dates.map((d, i) => {
     const c = row.cells[d];
@@ -269,7 +269,7 @@ function renderBanners() {
   const s = state.sheet;
   if (s.status === 'submitted') {
     b.className = 'banner ok';
-    b.innerHTML = `Submitted to Halo ${s.submittedAt ? 'on ' + esc(new Date(s.submittedAt).toLocaleString()) : ''}${s.submittedBy ? ' by ' + esc(s.submittedBy.name) : ''}. This week is read-only.`;
+    b.innerHTML = `Submitted for approval ${s.submittedAt ? 'on ' + esc(new Date(s.submittedAt).toLocaleString()) : ''}${s.submittedBy ? ' by ' + esc(s.submittedBy.name) : ''}. Entries have been sent to Halo and this week is read-only.`;
     b.hidden = false;
   } else if (s.status === 'error') {
     const failed = s.rows.flatMap((r) => Object.values(r.cells)).filter((c) => c.syncError).length;
@@ -299,10 +299,21 @@ $('#sheetBody').addEventListener('change', (e) => {
     input.value = formatDuration(row.cells[input.dataset.date]?.hours);
     return;
   }
-  if (hours > 0 && !row.projectId) toast('Pick a project for this row before submitting.');
-  const prevErr = row.cells[input.dataset.date]?.syncError;
-  setCell(row, input.dataset.date, hours);
-  if (prevErr) renderBody();
+  const date = input.dataset.date;
+  const prev = row.cells[date];
+  if (hours > 0 && !row.taskId) {
+    toast('Choose a task for this row first.', 'error');
+    input.value = formatDuration(prev?.hours);
+    return;
+  }
+  // First time entered on this day: collect the required note before saving anything.
+  if (hours > 0 && !(prev && prev.note)) {
+    input.value = formatDuration(hours);
+    openNote(input, row.id, date, { hours, isNew: true });
+    return;
+  }
+  setCell(row, date, hours);
+  if (prev?.syncError) renderBody();
   else input.value = formatDuration(hours);
   renderTotals();
   queueSave();
@@ -314,6 +325,7 @@ $('#sheetBody').addEventListener('keydown', (e) => {
   if (!input || e.key !== 'Enter') return;
   e.preventDefault();
   input.dispatchEvent(new Event('change', { bubbles: true }));
+  if (!$('#notePopover').hidden) return;
   const inputs = [...document.querySelectorAll(`input[data-date="${input.dataset.date}"]:not(:disabled)`)];
   const next = inputs[inputs.indexOf(input) + 1];
   if (next) next.focus();
@@ -354,7 +366,7 @@ function openPicker(anchor, rowId) {
 
 function renderPickerList(q) {
   const query = q.trim().toLowerCase();
-  const used = new Set(state.sheet.rows.filter((r) => r.id !== pickerRowId && r.projectId).map((r) => `${r.projectId}:${r.taskId}`));
+  const used = new Set(state.sheet.rows.filter((r) => r.id !== pickerRowId && r.taskId).map((r) => r.taskId));
   const groups = new Map();
   for (const p of state.projects) {
     const pMatch = !query || p.name.toLowerCase().includes(query) || p.client.toLowerCase().includes(query);
@@ -364,17 +376,16 @@ function renderPickerList(q) {
     groups.get(p.client).push({ p, tasks });
   }
   if (!groups.size) {
-    $('#projectList').innerHTML = `<div class="picker-empty">${state.projects.length ? 'No matching projects.' : 'No Halo projects are assigned to this person.'}</div>`;
+    $('#projectList').innerHTML = `<div class="picker-empty">${state.projects.length ? 'No matching projects.' : 'No Halo project tasks are assigned to this person.'}</div>`;
     return;
   }
   let html = '';
   for (const [client, items] of groups) {
     html += `<div class="picker-client">${esc(client)}</div>`;
     for (const { p, tasks } of items) {
-      html += `<button class="picker-item" data-p="${p.id}" data-t="" ${used.has(`${p.id}:null`) ? 'disabled' : ''}>
-        <span class="dot" style="background:${projectColor(p.id)}"></span>${esc(p.name)}</button>`;
+      html += `<div class="picker-project"><span class="dot" style="background:${projectColor(p.id)}"></span>${esc(p.name)}</div>`;
       for (const t of tasks) {
-        html += `<button class="picker-item task" data-p="${p.id}" data-t="${t.id}" ${used.has(`${p.id}:${t.id}`) ? 'disabled' : ''}>${esc(t.name)}</button>`;
+        html += `<button class="picker-item task" data-p="${p.id}" data-t="${t.id}" ${used.has(t.id) ? 'disabled' : ''}>${esc(t.name)}<span class="tid">#${t.id}</span></button>`;
       }
     }
   }
@@ -391,7 +402,7 @@ $('#projectList').addEventListener('click', (e) => {
   if (!item || item.disabled) return;
   const row = state.sheet.rows.find((r) => r.id === pickerRowId);
   row.projectId = Number(item.dataset.p);
-  row.taskId = item.dataset.t ? Number(item.dataset.t) : null;
+  row.taskId = Number(item.dataset.t);
   closePopovers();
   renderBody(); renderTotals(); queueSave();
   const firstInput = document.querySelector(`input[data-row="${row.id}"]:not(:disabled)`);
@@ -401,21 +412,24 @@ $('#projectList').addEventListener('click', (e) => {
 // ---------- note popover ----------
 let noteTarget = null;
 
-function openNote(anchor, rowId, date) {
+function openNote(anchor, rowId, date, { hours, isNew = false } = {}) {
   closePopovers();
   const row = state.sheet.rows.find((r) => r.id === rowId);
   const cell = row.cells[date] || {};
+  if (!row.taskId && !isSynced(cell)) { toast('Choose a task for this row first.', 'error'); return; }
   const project = projectById(row.projectId);
   const task = project && project.tasks.find((t) => t.id === row.taskId);
   const locked = sheetLocked() || isSynced(cell);
-  noteTarget = { row, date };
+  noteTarget = { row, date, isNew, input: anchor.matches('input') ? anchor : null };
   $('#noteTitle').textContent = fmtDate(date, { weekday: 'long', month: 'short', day: 'numeric' });
   $('#noteSub').textContent = project ? `${project.name}${task ? ' · ' + task.name : ''}` : 'No project selected';
-  $('#noteHours').value = formatDuration(cell.hours);
+  $('#noteHours').value = formatDuration(hours ?? cell.hours);
+  $('#noteError').hidden = true;
   $('#noteText').value = cell.note || '';
   $('#noteHours').disabled = locked;
   $('#noteText').disabled = locked;
   $('#noteSave').hidden = locked;
+  $('#noteSave').textContent = isNew ? 'Add time' : 'Save';
   $('#noteCancel').textContent = locked ? 'Close' : 'Cancel';
   const sync = $('#noteSync');
   sync.className = 'note-sync ' + (cell.syncError ? 'err' : isSynced(cell) ? 'ok' : '');
@@ -433,15 +447,28 @@ $('#noteSave').addEventListener('click', () => {
   const { row, date } = noteTarget;
   const hours = parseDuration($('#noteHours').value);
   if (hours === null) return toast('Enter a valid duration, e.g. 1:30.', 'error');
-  setCell(row, date, hours, $('#noteText').value.trim());
+  const note = $('#noteText').value.trim();
+  if (hours > 0 && !note) {
+    $('#noteError').hidden = false;
+    $('#noteText').focus();
+    return;
+  }
+  setCell(row, date, hours, note);
+  noteTarget = null;
   closePopovers();
   renderBody(); renderTotals(); queueSave();
 });
 $('#noteCancel').addEventListener('click', closePopovers);
+$('#noteText').addEventListener('input', () => { if ($('#noteText').value.trim()) $('#noteError').hidden = true; });
 $('#noteText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#noteSave').click(); if (e.key === 'Escape') closePopovers(); });
 
 function closePopovers() {
   $('#projectPicker').hidden = true;
+  // Closing the note box on a brand-new entry without saving discards the hours typed.
+  if (noteTarget && noteTarget.isNew && !$('#notePopover').hidden && noteTarget.input) {
+    noteTarget.input.value = formatDuration(noteTarget.row.cells[noteTarget.date]?.hours);
+  }
+  noteTarget = null;
   $('#notePopover').hidden = true;
 }
 
@@ -462,23 +489,23 @@ $('#addRow').addEventListener('click', () => {
 $('#copyLastWeek').addEventListener('click', async () => {
   const prev = await api(`/timesheets?agentId=${state.targetId}&week=${addDays(state.weekStart, -7)}`);
   const allowed = new Set(state.projects.map((p) => p.id));
-  const rows = prev.sheet.rows.filter((r) => r.projectId && allowed.has(r.projectId));
+  const allowedTasks = new Set(state.projects.flatMap((p) => p.tasks.map((t) => t.id)));
+  const rows = prev.sheet.rows.filter((r) => r.taskId && allowed.has(r.projectId) && allowedTasks.has(r.taskId));
   if (!rows.length) return toast('Nothing to copy from last week.');
-  const hasTime = state.sheet.rows.some((r) => r.projectId || Object.keys(r.cells).length);
-  if (hasTime && !(await confirmDialog('Copy last week?', 'This replaces the rows on this week with last week\'s projects and hours. Notes are not copied.', 'Copy'))) return;
-  state.sheet.rows = rows.map((r) => ({
-    id: uuid(), projectId: r.projectId, taskId: r.taskId,
-    cells: Object.fromEntries(Object.entries(r.cells).filter(([, c]) => c.hours > 0).map(([d, c]) => [addDays(d, 7), { hours: c.hours, note: '' }])),
-  }));
+  const hasTime = state.sheet.rows.some((r) => r.taskId || Object.keys(r.cells).length);
+  if (hasTime && !(await confirmDialog('Copy last week?', 'This replaces the rows on this week with last week\'s tasks. Hours aren\'t copied because every entry needs its own note.', 'Copy'))) return;
+  state.sheet.rows = rows.map((r) => ({ id: uuid(), projectId: r.projectId, taskId: r.taskId, cells: {} }));
   renderBody(); renderTotals(); queueSave();
-  toast(`Copied ${rows.length} row${rows.length === 1 ? '' : 's'} from last week.`);
+  toast(`Copied ${rows.length} task${rows.length === 1 ? '' : 's'} from last week.`);
 });
 
 $('#submitBtn').addEventListener('click', async () => {
   await flushSave();
   const s = state.sheet;
-  const missing = s.rows.some((r) => !r.projectId && Object.values(r.cells).some((c) => c.hours > 0));
-  if (missing) return toast('Every row with time needs a project.', 'error');
+  const missing = s.rows.some((r) => !r.taskId && Object.values(r.cells).some((c) => c.hours > 0));
+  if (missing) return toast('Every row with time needs a task.', 'error');
+  const noNote = s.rows.some((r) => Object.values(r.cells).some((c) => c.hours > 0 && !isSynced(c) && !String(c.note || '').trim()));
+  if (noNote) return toast('Every entry needs a note. Click the note icon on the highlighted cells.', 'error');
   const pending = s.rows.filter((r) => r.projectId).map((r) => {
     const hours = Object.values(r.cells).filter((c) => c.hours > 0 && !isSynced(c)).reduce((a, c) => a + c.hours, 0);
     const p = projectById(r.projectId);
@@ -488,8 +515,8 @@ $('#submitBtn').addEventListener('click', async () => {
   const total = pending.reduce((a, x) => a + x.hours, 0);
   if (!total && s.status !== 'error') return toast('There is no time to submit.', 'error');
   const who = state.targetId === state.me.agent.id ? '' : ` for <strong>${esc($('#teammateSelect').selectedOptions[0].textContent)}</strong>`;
-  const ok = await confirmDialog('Submit timesheet to Halo?', `
-    <p>Send <strong>${formatDuration(total, { blank: false })}</strong>${who} for the week of ${fmtDate(state.weekStart, { month: 'short', day: 'numeric' })} to the Halo projects below. Once submitted, the week can't be edited here.</p>
+  const ok = await confirmDialog('Submit timesheet for approval?', `
+    <p>Submit <strong>${formatDuration(total, { blank: false })}</strong>${who} for the week of ${fmtDate(state.weekStart, { month: 'short', day: 'numeric' })}. Entries are sent to the Halo tasks below. Once submitted, the week can't be edited here.</p>
     <table class="summary-table">${pending.map((x) => `<tr><td>${esc(x.name)}</td><td>${formatDuration(x.hours, { blank: false })}</td></tr>`).join('')}</table>
     ${state.me.haloMode === 'mock' ? '<p class="muted">Mock mode: nothing is sent to Halo. Requests are recorded in the Halo outbox.</p>' : ''}`, 'Submit');
   if (!ok) return;
@@ -501,7 +528,7 @@ $('#submitBtn').addEventListener('click', async () => {
     state.sheet = res.sheet;
     render();
     if (res.failed) toast(`${res.pushed} sent, ${res.failed} failed. See the entries marked in red.`, 'error');
-    else toast(`Timesheet submitted. ${res.pushed} entr${res.pushed === 1 ? 'y' : 'ies'} sent to Halo.`);
+    else toast(`Timesheet submitted for approval. ${res.pushed} entr${res.pushed === 1 ? 'y' : 'ies'} sent to Halo.`);
   } catch (e) {
     toast(e.message, 'error');
     renderToolbar();

@@ -4,11 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Sparkhound Time</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&display=swap">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="bolt">⚡</span><span class="spark">spark</span><span class="hound">hound</span><span class="product">TIME</span></div>
+    <a class="brand" href="#timesheet" aria-label="Sparkhound Time, home">
+      <span class="lockup">
+        <img src="/assets/sparkhound-logo-white.png" alt="Sparkhound" width="584" height="131">
+        <span class="subrow" aria-hidden="true"><span class="rule"></span><span class="subbrand"><span>T</span><span>I</span><span>M</span><span>E</span></span></span>
+      </span>
+    </a>
     <div id="modeBadge" class="mode-badge" hidden></div>
     <div class="spacer"></div>
     <div class="user-menu">
@@ -63,11 +70,11 @@
             </div>
             <div class="right">
               <span id="saveState" class="save-state"></span>
-              <button id="submitBtn" class="primary-btn">Submit to Halo</button>
+              <button id="submitBtn" class="primary-btn">Submit for approval</button>
             </div>
           </div>
         </div>
-        <p class="hint">Type durations like <kbd>8</kbd>, <kbd>1:30</kbd>, <kbd>1.5</kbd>, <kbd>90m</kbd> or <kbd>1h 15m</kbd>. Click the note icon in a cell to describe the work. Changes save automatically.</p>
+        <p class="hint">Type durations like <kbd>8</kbd>, <kbd>1:30</kbd>, <kbd>1.5</kbd>, <kbd>90m</kbd> or <kbd>1h 15m</kbd>. Every entry needs a note: entering time on a new day opens the note box. Changes save automatically.</p>
       </section>
 
       <!-- OUTBOX (mock mode) -->
@@ -84,7 +91,7 @@
 
   <!-- Project picker -->
   <div id="projectPicker" class="popover picker" hidden>
-    <input id="projectSearch" type="search" placeholder="Find project or task..." autocomplete="off">
+    <input id="projectSearch" type="search" placeholder="Find a task or project..." autocomplete="off">
     <div id="projectList" class="picker-list"></div>
   </div>
 
@@ -92,7 +99,8 @@
   <div id="notePopover" class="popover note-pop" hidden>
     <div class="note-head"><strong id="noteTitle"></strong><small id="noteSub" class="muted"></small></div>
     <label class="field"><span>Duration</span><input id="noteHours" type="text" placeholder="0:00" autocomplete="off"></label>
-    <label class="field"><span>Notes</span><textarea id="noteText" rows="4" placeholder="What did you work on?"></textarea></label>
+    <label class="field"><span>Notes (required)</span><textarea id="noteText" rows="4" placeholder="What did you work on?"></textarea></label>
+    <div id="noteError" class="note-error" hidden>Add a note describing the work before saving this time.</div>
     <div id="noteSync" class="note-sync"></div>
     <div class="note-actions"><button id="noteCancel" class="ghost-btn">Cancel</button><button id="noteSave" class="primary-btn">Save</button></div>
   </div>

@@ -75,7 +75,7 @@ async function showLogin(message = '') {
   const agents = (await halo.listAgents()).filter((a) => !a.disabled);
   const el = document.getElementById('demoLogin');
   el.innerHTML = `<main class="auth-card">
-    <div class="brand"><span class="bolt">⚡</span><span class="spark">spark</span><span class="hound">hound</span><span class="product">TIME</span></div>
+    <div class="brand"><span class="lockup"><img src="/assets/sparkhound-logo-white.png" alt="Sparkhound" width="584" height="131"><span class="subrow" aria-hidden="true"><span class="rule"></span><span class="subbrand"><span>T</span><span>I</span><span>M</span><span>E</span></span></span></span></div>
     <h1>Sign in</h1>
     <p class="lead">Prototype demo. It runs entirely in your browser with mock Halo data, so nothing is sent to Halo. In production this screen is Sparkhound Microsoft 365 sign-in.</p>
     ${message ? `<p class="lead demo-error">${esc(message)}</p>` : ''}

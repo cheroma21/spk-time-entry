@@ -2,7 +2,12 @@
 
 Internal weekly timesheet for Sparkhound (planned host: `time.sparkhound.com`). Users sign in with their Sparkhound credentials, are matched to their HaloPSA agent, enter hours and notes against the Halo projects they're assigned to, and submit. Submitting pushes each entry to Halo as a time-entry Action on the project or task.
 
-The layout and behavior follow Clockify's timesheet module: a weekly grid with project rows and day columns, autosave, "Add new row", "Copy last week", and per-cell notes. There's no timer. Styling follows the Sparkhound 2025 brand guidelines.
+The layout and behavior follow Clockify's timesheet module: a weekly grid with task rows and day columns, autosave, "Add new row", "Copy last week", and per-cell notes. There's no timer. Styling follows the Sparkhound 2025 brand guidelines, and the header uses the same Sparkhound logo lockup as the Sparkhound Process build, with "TIME" under the wordmark.
+
+Rules for entering time:
+- Time goes against a **task** (a Halo ticket under a project), never the project as a whole.
+- **Every entry needs a note.** Typing hours into an empty day opens the note box, and the time isn't saved until a note is added. The server enforces this too.
+- "Copy last week" copies the week's tasks, not the hours, because each day's entry needs its own note.
 
 ## Quick start (prototype mode, no Halo connection needed)
 
@@ -54,7 +59,7 @@ Browser (public/)  ──►  Express (server/index.js)
 | Projects and tasks | `GET /api/Projects?open_only=true&pageinate=true`. Tasks are tickets with `parent_id`/`main_project_id`. |
 | Push time | `POST /api/Actions` with `ticket_id`, `who_agentid`, `timetaken`, `note`, `actionarrivaldate`, `actioncompletiondate`, `outcome`/`outcome_id`, `hiddenfromuser` |
 
-**Assigned** means the agent owns the project (`agent_id` on the project ticket) or is the agent on at least one of its tasks. The task list under each project shows **only the tasks assigned to that person** (when a PM enters time for someone, it shows that person's tasks). Time is posted to the task if a task was picked, otherwise to the project.
+A person sees a project only if at least one of its tasks is assigned to them (`agent_id` on the task ticket), and under it **only their assigned tasks**. When a PM enters time for someone, they see that person's tasks. Owning a project (`agent_id` on the project ticket) doesn't by itself make it appear, but it does grant proxy rights, as described below. Each time entry is posted to the task's ticket.
 
 > **Contractors (to do):** assignment is bound to the ticket's Halo `agent_id`. Contractors aren't Halo agents. Today they're recorded in the **"on behalf of"** field on project tickets, so they won't see any projects in this app. Before contractors use it, we need to either bind assignment to that field (or a different one) or add dedicated contractor fields on project and task tickets, and let contractor sign-ins resolve to that identity. See the `TODO(contractors)` note in `server/halo/service.js`.
 
@@ -70,6 +75,8 @@ Proxy entries are recorded against the teammate's Halo agent. The note gets the 
 
 ### Submitting
 
+The button reads **Submit for approval**. There's no approver step in the app yet: submitting sends the entries straight to Halo.
+
 - Each entry is posted to Halo individually. Entries that succeed are marked ✓ and locked.
 - Failed entries are shown in red with Halo's error message. They stay editable and can be retried. Entries already sent are never sent twice.
 - Once everything has gone through, the week becomes read-only.
@@ -84,4 +91,3 @@ Proxy entries are recorded against the teammate's Halo agent. The note gets the 
    - Replace the JSON file store (`server/store.js`) with a real database.
    - Use a shared session store (express-session's MemoryStore is single-instance only).
    - Set a strong `SESSION_SECRET` and serve over HTTPS.
-   - Swap the text logo for the official logo asset.

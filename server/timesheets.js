@@ -54,10 +54,12 @@ function applyRows(sheet, incomingRows, allowedProjects) {
 
     if (projectId !== null) {
       const project = projectMap.get(projectId);
-      const lockedToOld = old && old.projectId === projectId && Object.values(old.cells).some(isSynced);
+      const lockedToOld = old && old.projectId === projectId && old.taskId === taskId && Object.values(old.cells).some(isSynced);
       if (!project && !lockedToOld) throw httpError(403, `Project ${projectId} is not available for this user.`);
-      if (project && taskId !== null && !project.tasks.some((t) => t.id === taskId)) {
-        throw httpError(400, `Task ${taskId} does not belong to project ${projectId}.`);
+      // Time is only entered against a task (a Halo ticket under the project), never the project itself.
+      if (taskId === null) throw httpError(400, 'Choose a task. Time is entered against a project task, not the project as a whole.');
+      if (project && !project.tasks.some((t) => t.id === taskId) && !lockedToOld) {
+        throw httpError(400, `Task ${taskId} is not one of your assigned tasks on project ${projectId}.`);
       }
       const dupKey = `${projectId}:${taskId}`;
       if (seen.has(dupKey)) throw httpError(400, 'The same project/task appears on more than one row.');
@@ -69,7 +71,8 @@ function applyRows(sheet, incomingRows, allowedProjects) {
       if (!dates.has(date)) throw httpError(400, `Date ${date} is outside week ${sheet.weekStart}.`);
       const hours = Math.round(Number(c.hours || 0) * 100) / 100;
       if (!(hours >= 0 && hours <= MAX_HOURS_PER_DAY)) throw httpError(400, `Invalid hours on ${date}.`);
-      const note = String(c.note || '').slice(0, 4000);
+      const note = String(c.note || '').trim().slice(0, 4000);
+      if (hours > 0 && !note) throw httpError(400, `A note is required for time entered on ${date}.`);
       if (hours > 0 || note) cells[date] = { hours, note };
     }
 
@@ -114,7 +117,8 @@ async function submitSheet(sheet, { halo, actor, agent }) {
   for (const row of sheet.rows) {
     for (const [date, cell] of Object.entries(row.cells)) {
       if (cell.hours > 0 && !isSynced(cell)) {
-        if (!row.projectId) throw httpError(400, 'Every row with time needs a project.');
+        if (!row.projectId || !row.taskId) throw httpError(400, 'Every row with time needs a task.');
+        if (!String(cell.note || '').trim()) throw httpError(400, `A note is required for time entered on ${date}.`);
         pending.push({ row, date, cell });
       }
     }
@@ -126,7 +130,7 @@ async function submitSheet(sheet, { halo, actor, agent }) {
   for (const { row, date, cell } of pending) {
     try {
       cell.haloActionId = await halo.pushTimeEntry({
-        ticketId: row.taskId || row.projectId,
+        ticketId: row.taskId,
         agentId: agent.id,
         agentName: agent.name,
         date,

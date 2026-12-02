@@ -28,6 +28,7 @@ const shim = (name) => path.join(__dirname, 'shims', name);
 
   // The app shell's <body> content, minus its own stylesheet/script tags.
   const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'))
+    .replace(/<link[^>]*fonts\.g[^>]*>/g, '')
     .replace(/<script[^>]*src="\/app\.js"[^>]*><\/script>/, '');
 
   const demoCss = `
@@ -39,12 +40,17 @@ body{background:var(--off)}
 #demoLogin .demo-reset{margin-top:0;font-size:13px}
 #demoLogin .demo-reset .link-btn{padding:0;font-size:13px}`;
 
+  const logo = 'data:image/png;base64,' + fs.readFileSync(path.join(root, 'public', 'assets', 'sparkhound-logo-white.png')).toString('base64');
+  const inlineAssets = (t) => t.split('/assets/sparkhound-logo-white.png').join(logo);
+  const font = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&display=swap">';
+
   const out = `<title>Sparkhound Time Demo</title>
+${font}
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>${css}${demoCss}</style>
 <div id="demoLogin" hidden></div>
-${body}
-<script>${js}</script>
+${inlineAssets(body)}
+<script>${inlineAssets(js)}</script>
 `;
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(root, 'dist', 'time-demo.html'), out);

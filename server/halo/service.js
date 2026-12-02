@@ -97,8 +97,8 @@ class HaloService {
   }
 
   /**
-   * Projects where the agent is the owner or assigned to at least one task. Each project's
-   * `tasks` list is narrowed to the tasks assigned to this agent.
+   * Projects with at least one task assigned to the agent. Each project's `tasks` list is
+   * narrowed to the tasks assigned to this agent.
    *
    * TODO(contractors): assignment is currently bound to the ticket's `agent_id` (the Halo agent
    * on the project/task ticket). Contractors are not Halo agents. Today they are recorded in the
@@ -109,9 +109,11 @@ class HaloService {
    */
   async projectsForAgent(agentId) {
     const id = Number(agentId);
+    // Time is only logged against tasks, so a project appears only if it has a task assigned
+    // to this agent (owning the project alone isn't enough).
     return (await this.listProjects())
-      .filter((p) => p.agentIds.includes(id))
-      .map((p) => ({ ...p, tasks: p.tasks.filter((t) => t.agentId === id) }));
+      .map((p) => ({ ...p, tasks: p.tasks.filter((t) => t.agentId === id) }))
+      .filter((p) => p.tasks.length > 0);
   }
 
   // ---- Permissions: entering time on behalf of others ------------------------

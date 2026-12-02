@@ -84,6 +84,29 @@ test('only tasks assigned to the user are listed or accepted', async () => {
   assert.deepEqual(forCasey.tasks.map((t) => t.id), [5022]);
 });
 
+test('time must be entered against a task, never the project as a whole', async () => {
+  const api = await login('alex.rivera@sparkhound.com');
+  const r = await api('/timesheets', { method: 'PUT', body: { agentId: 10, weekStart: '2026-12-14', rows: [{ projectId: 5020, taskId: null, cells: { '2026-12-14': { hours: 1, note: 'x' } } }] } });
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /Choose a task/);
+});
+
+test('every entry with time requires a note', async () => {
+  const api = await login('alex.rivera@sparkhound.com');
+  const put = (note) => api('/timesheets', { method: 'PUT', body: { agentId: 10, weekStart: '2026-12-14', rows: [{ projectId: 5020, taskId: 5021, cells: { '2026-12-14': { hours: 1, note } } }] } });
+  const r = await put('   ');
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /note is required/);
+  assert.equal((await put('Architecture session')).status, 200);
+});
+
+test('projects only appear when the person has a task on them (owning the project is not enough)', async () => {
+  const api = await login('taylor.brooks@sparkhound.com');
+  // Taylor owns Contoso and Tailspin but is only assigned the Northwind "Documentation" task.
+  const projects = (await api('/projects')).body;
+  assert.deepEqual(projects.map((p) => [p.id, p.tasks.map((t) => t.id)]), [[5020, [5023]]]);
+});
+
 test('regular user cannot enter time for someone else', async () => {
   const api = await login('sam.patel@sparkhound.com');
   const r = await api('/timesheets?agentId=10&week=' + WEEK);
@@ -99,8 +122,8 @@ test('cannot log time to a project the user is not assigned to', async () => {
 test('save, submit and push to Halo; submitted week is read-only', async () => {
   const api = await login('alex.rivera@sparkhound.com');
   const rows = [
-    { id: 'r1', projectId: 5001, taskId: 5002, cells: { '2026-11-30': { hours: 2.5, note: 'Discovery workshop' }, '2026-12-01': { hours: 1 } } },
-    { id: 'r2', projectId: 5020, taskId: null, cells: { '2026-12-02': { hours: 8, note: 'Design review' } } },
+    { id: 'r1', projectId: 5001, taskId: 5002, cells: { '2026-11-30': { hours: 2.5, note: 'Discovery workshop' }, '2026-12-01': { hours: 1, note: 'Follow-up notes' } } },
+    { id: 'r2', projectId: 5020, taskId: 5021, cells: { '2026-12-02': { hours: 8, note: 'Design review' } } },
   ];
   const save = await api('/timesheets', { method: 'PUT', body: { agentId: 10, weekStart: '2026-12-02', rows } });
   assert.equal(save.status, 200);
@@ -118,7 +141,7 @@ test('save, submit and push to Halo; submitted week is read-only', async () => {
   assert.equal(first.timetaken, 2.5);
   assert.equal(first.note, 'Discovery workshop');
   assert.equal(first.actioncompletiondate, '2026-11-30T11:30:00');
-  assert.ok(sent.some((a) => a.ticket_id === 5020 && a.timetaken === 8));
+  assert.ok(sent.some((a) => a.ticket_id === 5021 && a.timetaken === 8));
 
   const edit = await api('/timesheets', { method: 'PUT', body: { agentId: 10, weekStart: WEEK, rows: [] } });
   assert.equal(edit.status, 409);
@@ -182,14 +205,16 @@ test('a failed Halo push is reported per entry and can be retried without duplic
 test('validation: hours limits, dates outside week, duplicate rows', async () => {
   const api = await login('alex.rivera@sparkhound.com');
   const put = (rows) => api('/timesheets', { method: 'PUT', body: { agentId: 10, weekStart: '2026-12-07', rows } });
-  assert.equal((await put([{ projectId: 5020, cells: { '2026-12-07': { hours: 25 } } }])).status, 400);
-  assert.equal((await put([{ projectId: 5020, cells: { '2026-12-01': { hours: 1 } } }])).status, 400);
-  assert.equal((await put([{ projectId: 5020, cells: {} }, { projectId: 5020, cells: {} }])).status, 400);
+  const n = 'Work';
+  assert.equal((await put([{ projectId: 5020, taskId: 5021, cells: { '2026-12-07': { hours: 25, note: n } } }])).status, 400);
+  assert.equal((await put([{ projectId: 5020, taskId: 5021, cells: { '2026-12-01': { hours: 1, note: n } } }])).status, 400);
+  assert.equal((await put([{ projectId: 5020, taskId: 5021, cells: {} }, { projectId: 5020, taskId: 5021, cells: {} }])).status, 400);
   assert.equal((await put([{ projectId: 5020, taskId: 5002, cells: {} }])).status, 400); // task from another project
   assert.equal((await put([
-    { projectId: 5020, taskId: 5021, cells: { '2026-12-07': { hours: 14 } } },
-    { projectId: 5030, cells: { '2026-12-07': { hours: 11 } } },
+    { projectId: 5020, taskId: 5021, cells: { '2026-12-07': { hours: 14, note: n } } },
+    { projectId: 5030, taskId: 5031, cells: { '2026-12-07': { hours: 11, note: n } } },
   ])).status, 400); // > 24h in a day
+  assert.equal((await put([{ projectId: 5020, taskId: 5021, cells: { '2026-12-07': { hours: 2, note: n } } }])).status, 200);
 });
 
 test('HaloService groups paginated /Projects tickets into projects with tasks', async () => {
