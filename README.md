@@ -7,7 +7,7 @@ The layout and behavior follow Clockify's timesheet module: a weekly grid with t
 Rules for entering time:
 - Time goes against a **task** (a Halo ticket under a project), never the project as a whole.
 - **Every entry needs a note.** Typing hours into an empty day opens the note box, and the time isn't saved until a note is added. The server enforces this too.
-- "Copy last week" copies the week's tasks, not the hours, because each day's entry needs its own note.
+- "Copy last week" copies last week's tasks, hours and notes onto the same weekdays, ready to edit before submitting.
 
 ## Quick start (prototype mode, no Halo connection needed)
 

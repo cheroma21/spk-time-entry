@@ -493,10 +493,15 @@ $('#copyLastWeek').addEventListener('click', async () => {
   const rows = prev.sheet.rows.filter((r) => r.taskId && allowed.has(r.projectId) && allowedTasks.has(r.taskId));
   if (!rows.length) return toast('Nothing to copy from last week.');
   const hasTime = state.sheet.rows.some((r) => r.taskId || Object.keys(r.cells).length);
-  if (hasTime && !(await confirmDialog('Copy last week?', 'This replaces the rows on this week with last week\'s tasks. Hours aren\'t copied because every entry needs its own note.', 'Copy'))) return;
-  state.sheet.rows = rows.map((r) => ({ id: uuid(), projectId: r.projectId, taskId: r.taskId, cells: {} }));
+  if (hasTime && !(await confirmDialog('Copy last week?', 'This replaces this week\'s rows with last week\'s tasks, hours and notes. You can edit anything before submitting.', 'Copy'))) return;
+  // Each entry moves forward 7 days with its hours and note; Halo sync status is not copied.
+  const copyCells = (cells) => Object.fromEntries(Object.entries(cells)
+    .filter(([, c]) => c.hours > 0 && String(c.note || '').trim())
+    .map(([d, c]) => [addDays(d, 7), { hours: c.hours, note: c.note }]));
+  state.sheet.rows = rows.map((r) => ({ id: uuid(), projectId: r.projectId, taskId: r.taskId, cells: copyCells(r.cells) }));
   renderBody(); renderTotals(); queueSave();
-  toast(`Copied ${rows.length} task${rows.length === 1 ? '' : 's'} from last week.`);
+  const entries = state.sheet.rows.reduce((n, r) => n + Object.keys(r.cells).length, 0);
+  toast(`Copied ${rows.length} task${rows.length === 1 ? '' : 's'} and ${entries} entr${entries === 1 ? 'y' : 'ies'} (with notes) from last week.`);
 });
 
 $('#submitBtn').addEventListener('click', async () => {
