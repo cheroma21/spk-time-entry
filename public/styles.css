@@ -195,7 +195,10 @@ body.auth { display: flex; align-items: flex-start; justify-content: center; pad
 .auth-card > form:last-child { padding: 0 22px 20px; }
 
 @media (max-width: 760px) {
-  .sidebar { display: none; }
+  .layout { flex-direction: column; }
+  .sidebar { width: auto; display: flex; padding: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .nav-item { flex: 1; justify-content: center; border-left: 0; border-bottom: 3px solid transparent; }
+  .nav-item.active { border-bottom-color: var(--green); }
   .content { padding: 16px; }
   .week-label { min-width: 0; }
 }

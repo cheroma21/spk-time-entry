@@ -96,10 +96,22 @@ class HaloService {
     });
   }
 
-  /** Projects where the agent is the owner or assigned to at least one task. */
+  /**
+   * Projects where the agent is the owner or assigned to at least one task. Each project's
+   * `tasks` list is narrowed to the tasks assigned to this agent.
+   *
+   * TODO(contractors): assignment is currently bound to the ticket's `agent_id` (the Halo agent
+   * on the project/task ticket). Contractors are not Halo agents. Today they are recorded in the
+   * "on behalf of" field on project tickets, so they will never match here. Before contractors
+   * use this app we need to either bind assignment to that field (or a different field), or add
+   * dedicated custom fields on project/task tickets for contractor assignment, and extend
+   * findAgentByEmail() so a contractor's sign-in resolves to that identity instead of an agent.
+   */
   async projectsForAgent(agentId) {
     const id = Number(agentId);
-    return (await this.listProjects()).filter((p) => p.agentIds.includes(id));
+    return (await this.listProjects())
+      .filter((p) => p.agentIds.includes(id))
+      .map((p) => ({ ...p, tasks: p.tasks.filter((t) => t.agentId === id) }));
   }
 
   // ---- Permissions: entering time on behalf of others ------------------------

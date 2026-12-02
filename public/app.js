@@ -510,13 +510,13 @@ $('#submitBtn').addEventListener('click', async () => {
 
 $('#prevWeek').addEventListener('click', () => changeWeek(addDays(state.weekStart, -7)));
 $('#nextWeek').addEventListener('click', () => changeWeek(addDays(state.weekStart, 7)));
-$('#weekLabel').addEventListener('click', () => { const i = $('#weekInput'); if (i.showPicker) i.showPicker(); else i.focus(); });
+$('#weekLabel').addEventListener('click', () => { const i = $('#weekInput'); try { i.showPicker(); } catch { i.focus(); } });
 $('#weekInput').addEventListener('change', (e) => { if (e.target.value) changeWeek(e.target.value); });
 
 async function changeWeek(dateIso) {
   try {
     await loadWeek(dateIso);
-    history.replaceState(null, '', `?week=${state.weekStart}${location.hash}`);
+    try { history.replaceState(null, '', `?week=${state.weekStart}${location.hash}`); } catch { /* sandboxed */ }
   } catch (e) { toast(e.message, 'error'); }
 }
 

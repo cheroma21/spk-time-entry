@@ -28,6 +28,10 @@ Mock users worth trying:
 | Taylor Brooks | Owns two projects, so can enter time for those projects' members, on those projects only. |
 | Alex Rivera | Assigned across several projects, and owns one. |
 
+### Shareable browser demo
+
+`npm run build:demo` writes `dist/time-demo.html`: one self-contained page that runs the same API handlers (`server/api.js`), Halo service and timesheet logic in the browser, with no server needed. Data is kept in that browser's localStorage, and the sign-in screen has a "Reset demo data" link.
+
 ## How it works
 
 ```
@@ -50,7 +54,9 @@ Browser (public/)  ──►  Express (server/index.js)
 | Projects and tasks | `GET /api/Projects?open_only=true&pageinate=true`. Tasks are tickets with `parent_id`/`main_project_id`. |
 | Push time | `POST /api/Actions` with `ticket_id`, `who_agentid`, `timetaken`, `note`, `actionarrivaldate`, `actioncompletiondate`, `outcome`/`outcome_id`, `hiddenfromuser` |
 
-**Assigned** means the agent owns the project (`agent_id` on the project ticket) or is the agent on at least one of its tasks. Time is posted to the task if a task was picked, otherwise to the project.
+**Assigned** means the agent owns the project (`agent_id` on the project ticket) or is the agent on at least one of its tasks. The task list under each project shows **only the tasks assigned to that person** (when a PM enters time for someone, it shows that person's tasks). Time is posted to the task if a task was picked, otherwise to the project.
+
+> **Contractors (to do):** assignment is bound to the ticket's Halo `agent_id`. Contractors aren't Halo agents. Today they're recorded in the **"on behalf of"** field on project tickets, so they won't see any projects in this app. Before contractors use it, we need to either bind assignment to that field (or a different one) or add dedicated contractor fields on project and task tickets, and let contractor sign-ins resolve to that identity. See the `TODO(contractors)` note in `server/halo/service.js`.
 
 ### Entering time on behalf of others
 

@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build:demo": "node demo/build.js"
   },
   "engines": {
     "node": ">=20"
@@ -18,5 +19,8 @@
     "dotenv": "^16.6.1",
     "express": "^4.22.3",
     "express-session": "^1.19.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
   }
 }

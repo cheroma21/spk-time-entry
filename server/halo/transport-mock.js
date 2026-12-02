@@ -5,10 +5,18 @@ const path = require('path');
 const fixtures = require('./fixtures');
 
 class MockTransport {
-  constructor({ dataDir }) {
+  /** `outbox` may be { read(), write(list) } to store the outbox elsewhere (the browser demo uses localStorage). */
+  constructor({ dataDir, outbox } = {}) {
     this.mode = 'mock';
-    this.outboxFile = path.join(dataDir, 'halo-outbox.json');
-    this.nextActionId = 900000;
+    this.outboxFile = dataDir ? path.join(dataDir, 'halo-outbox.json') : null;
+    this.outbox = outbox || {
+      read: () => { try { return JSON.parse(fs.readFileSync(this.outboxFile, 'utf8')); } catch { return []; } },
+      write: (list) => {
+        fs.mkdirSync(path.dirname(this.outboxFile), { recursive: true });
+        fs.writeFileSync(this.outboxFile, JSON.stringify(list, null, 2));
+      },
+    };
+    this.nextActionId = 900000 + this.outbox.read().length;
   }
 
   async get(p, query = {}) {
@@ -47,15 +55,11 @@ class MockTransport {
   }
 
   _append(record) {
-    let list = [];
-    try { list = JSON.parse(fs.readFileSync(this.outboxFile, 'utf8')); } catch { /* new file */ }
-    list.push(record);
-    fs.mkdirSync(path.dirname(this.outboxFile), { recursive: true });
-    fs.writeFileSync(this.outboxFile, JSON.stringify(list, null, 2));
+    this.outbox.write([...this.outbox.read(), record]);
   }
 
   readOutbox() {
-    try { return JSON.parse(fs.readFileSync(this.outboxFile, 'utf8')); } catch { return []; }
+    return this.outbox.read();
   }
 }
 

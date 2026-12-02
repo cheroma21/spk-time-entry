@@ -5,7 +5,7 @@ const config = require('./config');
 const { createHaloService } = require('./halo/service');
 const Store = require('./store');
 const { createAuthRouter, requireAgent } = require('./auth');
-const ts = require('./timesheets');
+const { createApi } = require('./api');
 
 function createApp({ halo = createHaloService(), store = new Store(config.dataDir) } = {}) {
   const app = express();
@@ -29,73 +29,18 @@ function createApp({ halo = createHaloService(), store = new Store(config.dataDi
 
   const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-  /** Resolve the agent being acted for, and the projects the actor may log to for them. */
-  async function target(req, agentId) {
-    const id = Number(agentId || req.agent.id);
-    const agent = id === req.agent.id ? req.agent : await halo.getAgent(id);
-    if (!agent || agent.disabled) throw ts.httpError(404, 'Agent not found.');
-    const projects = await halo.projectsFor(req.agent, id);
-    if (!projects) throw ts.httpError(403, `You are not allowed to enter time for ${agent.name}.`);
-    return { agent, projects };
-  }
+  const h = createApi({ halo, store, authMode: config.authMode });
+  const send = (fn, input) => wrap(async (req, res) => res.json(await fn(req.agent, input(req))));
 
-  api.get('/me', wrap(async (req, res) => {
-    const scope = await halo.proxyScope(req.agent);
-    res.json({
-      agent: req.agent,
-      canProxy: scope.agents.some((a) => a.id !== req.agent.id),
-      haloMode: halo.mode,
-      authMode: config.authMode,
-    });
-  }));
-
-  api.get('/people', wrap(async (req, res) => {
-    const scope = await halo.proxyScope(req.agent);
-    res.json(scope.agents.map(({ id, name, email, jobTitle }) => ({ id, name, email, jobTitle, isMe: id === req.agent.id })));
-  }));
-
-  api.get('/projects', wrap(async (req, res) => {
-    const { projects } = await target(req, req.query.agentId);
-    res.json(projects);
-  }));
-
-  api.get('/timesheets', wrap(async (req, res) => {
-    const { agent, projects } = await target(req, req.query.agentId);
-    const weekStart = ts.weekStartOf(req.query.week || new Date().toISOString().slice(0, 10));
-    const sheet = store.get(agent.id, weekStart) || ts.emptySheet(agent.id, weekStart);
-    res.json({ sheet, dates: ts.weekDates(weekStart), agent, projects });
-  }));
-
-  api.put('/timesheets', wrap(async (req, res) => {
-    const { agent, projects } = await target(req, req.body.agentId);
-    const weekStart = ts.weekStartOf(req.body.weekStart);
-    const sheet = store.get(agent.id, weekStart) || ts.emptySheet(agent.id, weekStart);
-    ts.applyRows(sheet, req.body.rows, projects);
-    sheet.updatedAt = new Date().toISOString();
-    sheet.updatedBy = { id: req.agent.id, name: req.agent.name };
-    res.json({ sheet: store.put(sheet) });
-  }));
-
-  api.post('/timesheets/submit', wrap(async (req, res) => {
-    const { agent } = await target(req, req.body.agentId);
-    const weekStart = ts.weekStartOf(req.body.weekStart);
-    const sheet = store.get(agent.id, weekStart);
-    if (!sheet) throw ts.httpError(400, 'There is no time to submit.');
-    const result = await ts.submitSheet(sheet, { halo, actor: req.agent, agent });
-    store.put(result.sheet);
-    res.json(result);
-  }));
-
-  // Prototype helpers -------------------------------------------------------------
-  api.get('/halo/outbox', wrap(async (req, res) => {
-    if (halo.mode !== 'mock') throw ts.httpError(404, 'Outbox is only available in mock mode.');
-    res.json(halo.transport.readOutbox().reverse());
-  }));
-
-  api.post('/halo/refresh', wrap(async (req, res) => {
-    halo.clearCache();
-    res.json({ ok: true });
-  }));
+  api.get('/me', send(h.me, () => ({})));
+  api.get('/people', send(h.people, () => ({})));
+  api.get('/projects', send(h.projects, (req) => req.query));
+  api.get('/timesheets', send(h.getTimesheet, (req) => req.query));
+  api.put('/timesheets', send(h.saveTimesheet, (req) => req.body));
+  api.post('/timesheets/submit', send(h.submitTimesheet, (req) => req.body));
+  // Prototype helpers
+  api.get('/halo/outbox', send(h.outbox, () => ({})));
+  api.post('/halo/refresh', send(h.refresh, () => ({})));
 
   app.use('/api', api);
 

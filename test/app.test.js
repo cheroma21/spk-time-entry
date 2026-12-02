@@ -70,6 +70,20 @@ test('signed-in user is matched to their Halo agent and sees only assigned proje
   assert.deepEqual(projects, [5001, 5010, 5030]); // tasks assigned on Contoso, Fabrikam, Internal
 });
 
+test('only tasks assigned to the user are listed or accepted', async () => {
+  const api = await login('sam.patel@sparkhound.com');
+  const projects = (await api('/projects')).body;
+  const tasks = Object.fromEntries(projects.map((p) => [p.id, p.tasks.map((t) => t.id)]));
+  assert.deepEqual(tasks, { 5001: [5003], 5010: [5011, 5012], 5030: [5032] });
+  const r = await api('/timesheets', { method: 'PUT', body: { agentId: 12, weekStart: WEEK, rows: [{ projectId: 5001, taskId: 5002, cells: {} }] } });
+  assert.equal(r.status, 400); // 5002 belongs to Alex
+
+  // A PM acting for Casey sees Casey's tasks, not their own or other people's.
+  const pm = await login('jordan.lee@sparkhound.com');
+  const forCasey = (await pm('/projects?agentId=13')).body.find((p) => p.id === 5020);
+  assert.deepEqual(forCasey.tasks.map((t) => t.id), [5022]);
+});
+
 test('regular user cannot enter time for someone else', async () => {
   const api = await login('sam.patel@sparkhound.com');
   const r = await api('/timesheets?agentId=10&week=' + WEEK);
