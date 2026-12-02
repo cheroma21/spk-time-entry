@@ -28,16 +28,15 @@ button { cursor: pointer; }
 [hidden] { display: none !important; }
 kbd, code { background: var(--white); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 12px; }
 
-/* Sparkhound lockup: white wordmark + TIME set under "hound", mirroring the Sparkhound Process build.
-   The green rule starts at the mark's left edge where the "p" descender ends; TIME starts under the
-   "h" (47.9% across the mark) and is set as one word with light tracking, not spread to the "d". */
+/* Sparkhound lockup: white wordmark with TIME right-aligned beneath it (ending under the "d"),
+   and a green rule running from the mark's left edge, where the "p" descender ends, to meet TIME. */
 .brand { display: block; text-decoration: none; user-select: none; border-radius: 4px; }
 .brand:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; }
 .lockup { display: block; width: 168px; }
 .lockup img { display: block; width: 100%; height: auto; }
 .subrow { display: flex; align-items: center; height: 13px; margin-top: -7px; }
-.subrow .rule { flex: none; width: calc(47.9% - 8px); height: 2px; margin-right: 8px; background: var(--green); }
-.subbrand { flex: 1; display: flex; justify-content: flex-start; gap: .16em; font-family: "Barlow Condensed", "Interstate Condensed", "Arial Narrow", Arial, sans-serif; font-weight: 600; font-size: 14.5px; line-height: 1; color: var(--green); position: relative; top: -1px; }
+.subrow .rule { flex: 1; height: 2px; margin-right: 8px; background: var(--green); }
+.subbrand { flex: none; display: flex; gap: .16em; font-family: "Barlow Condensed", "Interstate Condensed", "Arial Narrow", Arial, sans-serif; font-weight: 600; font-size: 14.5px; line-height: 1; color: var(--green); position: relative; top: -1px; }
 
 /* Top bar */
 .topbar { height: 64px; background: var(--dark); display: flex; align-items: center; padding: 0 16px; gap: 16px; position: sticky; top: 0; z-index: 20; }
@@ -205,7 +204,7 @@ body.auth { display: flex; align-items: flex-start; justify-content: center; pad
 @media (max-width: 760px) {
   .lockup { width: 144px; }
   .subrow { height: 11px; margin-top: -6px; }
-  .subrow .rule { width: calc(47.9% - 7px); margin-right: 7px; }
+  .subrow .rule { margin-right: 7px; }
   .subbrand { font-size: 12.5px; }
   .layout { flex-direction: column; }
   .sidebar { width: auto; display: flex; padding: 0; border-right: 0; border-bottom: 1px solid var(--line); }
