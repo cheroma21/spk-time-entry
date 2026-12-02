@@ -4,53 +4,53 @@ const ts = require('./timesheets');
 
 function createApi({ halo, store, authMode }) {
   /** Resolve the agent being acted for, and the projects the actor may log to for them. */
-  async function target(actor, agentId) {
-    const id = Number(agentId || actor.id);
-    const agent = id === actor.id ? actor : await halo.getAgent(id);
-    if (!agent || agent.disabled) throw ts.httpError(404, 'Agent not found.');
+  async function target(actor, personId) {
+    const id = String(personId || actor.id);
+    const person = id === actor.id ? actor : await halo.getPerson(id);
+    if (!person || person.disabled) throw ts.httpError(404, 'Person not found.');
     const projects = await halo.projectsFor(actor, id);
-    if (!projects) throw ts.httpError(403, `You are not allowed to enter time for ${agent.name}.`);
-    return { agent, projects };
+    if (!projects) throw ts.httpError(403, `You are not allowed to enter time for ${person.name}.`);
+    return { person, projects };
   }
 
   return {
     async me(actor) {
       const scope = await halo.proxyScope(actor);
-      return { agent: actor, canProxy: scope.agents.some((a) => a.id !== actor.id), haloMode: halo.mode, authMode };
+      return { person: actor, canProxy: scope.people.some((p) => p.id !== actor.id), haloMode: halo.mode, authMode };
     },
 
     async people(actor) {
       const scope = await halo.proxyScope(actor);
-      return scope.agents.map(({ id, name, email, jobTitle }) => ({ id, name, email, jobTitle, isMe: id === actor.id }));
+      return scope.people.map(({ id, type, name, email, jobTitle }) => ({ id, type, name, email, jobTitle, isMe: id === actor.id }));
     },
 
-    async projects(actor, { agentId }) {
-      return (await target(actor, agentId)).projects;
+    async projects(actor, { personId }) {
+      return (await target(actor, personId)).projects;
     },
 
-    async getTimesheet(actor, { agentId, week }) {
-      const { agent, projects } = await target(actor, agentId);
+    async getTimesheet(actor, { personId, week }) {
+      const { person, projects } = await target(actor, personId);
       const weekStart = ts.weekStartOf(week || new Date().toISOString().slice(0, 10));
-      const sheet = store.get(agent.id, weekStart) || ts.emptySheet(agent.id, weekStart);
-      return { sheet, dates: ts.weekDates(weekStart), agent, projects };
+      const sheet = store.get(person.id, weekStart) || ts.emptySheet(person.id, weekStart);
+      return { sheet, dates: ts.weekDates(weekStart), person, projects };
     },
 
-    async saveTimesheet(actor, { agentId, weekStart: ws, rows }) {
-      const { agent, projects } = await target(actor, agentId);
+    async saveTimesheet(actor, { personId, weekStart: ws, rows }) {
+      const { person, projects } = await target(actor, personId);
       const weekStart = ts.weekStartOf(ws);
-      const sheet = store.get(agent.id, weekStart) || ts.emptySheet(agent.id, weekStart);
+      const sheet = store.get(person.id, weekStart) || ts.emptySheet(person.id, weekStart);
       ts.applyRows(sheet, rows, projects);
       sheet.updatedAt = new Date().toISOString();
       sheet.updatedBy = { id: actor.id, name: actor.name };
       return { sheet: store.put(sheet) };
     },
 
-    async submitTimesheet(actor, { agentId, weekStart: ws }) {
-      const { agent } = await target(actor, agentId);
+    async submitTimesheet(actor, { personId, weekStart: ws }) {
+      const { person } = await target(actor, personId);
       const weekStart = ts.weekStartOf(ws);
-      const sheet = store.get(agent.id, weekStart);
+      const sheet = store.get(person.id, weekStart);
       if (!sheet) throw ts.httpError(400, 'There is no time to submit.');
-      const result = await ts.submitSheet(sheet, { halo, actor, agent });
+      const result = await ts.submitSheet(sheet, { halo, actor, person });
       store.put(result.sheet);
       return result;
     },

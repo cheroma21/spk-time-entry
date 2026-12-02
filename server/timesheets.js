@@ -27,8 +27,8 @@ function httpError(status, message) {
   return e;
 }
 
-function emptySheet(agentId, weekStart) {
-  return { agentId, weekStart, status: 'draft', rows: [], updatedAt: null, updatedBy: null, submittedAt: null, submittedBy: null };
+function emptySheet(personId, weekStart) {
+  return { personId, weekStart, status: 'draft', rows: [], updatedAt: null, updatedBy: null, submittedAt: null, submittedBy: null };
 }
 
 const isSynced = (cell) => !!(cell && cell.haloActionId);
@@ -111,7 +111,7 @@ function applyRows(sheet, incomingRows, allowedProjects) {
  * Push every unsynced entry to Halo. Each entry is posted individually so a single failure
  * doesn't block the rest; failures stay editable and can be retried by submitting again.
  */
-async function submitSheet(sheet, { halo, actor, agent }) {
+async function submitSheet(sheet, { halo, actor, person }) {
   if (sheet.status === 'submitted') throw httpError(409, 'Already submitted.');
   const pending = [];
   for (const row of sheet.rows) {
@@ -131,8 +131,7 @@ async function submitSheet(sheet, { halo, actor, agent }) {
     try {
       cell.haloActionId = await halo.pushTimeEntry({
         ticketId: row.taskId,
-        agentId: agent.id,
-        agentName: agent.name,
+        person,
         date,
         hours: cell.hours,
         note: cell.note,

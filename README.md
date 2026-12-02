@@ -32,6 +32,7 @@ Mock users worth trying:
 | Jordan Lee | In the *Project Managers* Halo team, so can enter time for any active agent. |
 | Taylor Brooks | Owns two projects, so can enter time for those projects' members, on those projects only. |
 | Alex Rivera | Assigned across several projects, and owns one. |
+| Riley Chen | Contractor (Halo user, not an agent). Time is posted via on-behalf-of. |
 
 ### Shareable browser demo
 
@@ -61,7 +62,20 @@ Browser (public/)  ──►  Express (server/index.js)
 
 A person sees a project only if at least one of its tasks is assigned to them (`agent_id` on the task ticket), and under it **only their assigned tasks**. When a PM enters time for someone, they see that person's tasks. Owning a project (`agent_id` on the project ticket) doesn't by itself make it appear, but it does grant proxy rights, as described below. Each time entry is posted to the task's ticket.
 
-> **Contractors (to do):** assignment is bound to the ticket's Halo `agent_id`. Contractors aren't Halo agents. Today they're recorded in the **"on behalf of"** field on project tickets, so they won't see any projects in this app. Before contractors use it, we need to either bind assignment to that field (or a different one) or add dedicated contractor fields on project and task tickets, and let contractor sign-ins resolve to that identity. See the `TODO(contractors)` note in `server/halo/service.js`.
+### Contractors
+
+Contractors aren't Halo agents, so the app handles two kinds of people:
+
+| | Agent | Contractor |
+|---|---|---|
+| Who | A Halo agent (`GET /api/Agent`) | A Halo **user** in one of the clients in `HALO_CONTRACTOR_CLIENT_IDS` (`GET /api/Users`) |
+| Matched at sign-in by | agent `email` | user `emailaddress` |
+| Assigned to a task when | they're the task ticket's `agent_id` | they're the task ticket's user, which Halo shows as "on behalf of" (`HALO_CONTRACTOR_TICKET_FIELD`, default `user_id`) |
+| Time is posted | `POST /api/Actions` with `who_agentid` = the agent | to `HALO_CONTRACTOR_ACTION_PATH` with the contractor's user ID in `HALO_CONTRACTOR_ON_BEHALF_FIELD`, plus `on_behalf_of_name`. No agent ID of their own; optionally recorded under `HALO_CONTRACTOR_AGENT_ID`. |
+
+Client contacts who appear as a ticket's user are ignored: only users in the contractor clients count. Contractors can enter only their own time. Admins, PM-team members and project owners can enter time for them.
+
+> **To confirm before going live:** Sparkhound's Halo doesn't use the built-in on-behalf-of fields on actions or tickets yet, so the exact endpoint and field name couldn't be checked against real data. Both are settings, so post one test contractor entry and adjust `HALO_CONTRACTOR_ACTION_PATH` / `HALO_CONTRACTOR_ON_BEHALF_FIELD` as needed. The database column is `ACTIONS.aonbehalfof`.
 
 ### Entering time on behalf of others
 

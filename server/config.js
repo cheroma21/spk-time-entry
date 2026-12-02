@@ -36,12 +36,24 @@ const config = {
     // Start time used for actionarrivaldate (timesheets record a duration, not a clock time).
     defaultStartTime: process.env.HALO_DEFAULT_START_TIME || '09:00',
     cacheSeconds: num(process.env.HALO_CACHE_SECONDS, 300),
+
+    // Contractors are not Halo agents. They are Halo users (contacts) in these client(s), matched
+    // to their sign-in by email. Mock mode defaults to the fixture client "Sparkhound Contractors".
+    contractorClientIds: list(process.env.HALO_CONTRACTOR_CLIENT_IDS || ((process.env.HALO_MODE || 'mock') === 'mock' ? '9100' : ''))
+      .map(Number).filter(Boolean),
+    // Ticket field holding the contractor ("on behalf of") on project task tickets.
+    contractorTicketField: process.env.HALO_CONTRACTOR_TICKET_FIELD || 'user_id',
+    // Where contractor time is posted, and the action field carrying the contractor's user id.
+    contractorActionPath: process.env.HALO_CONTRACTOR_ACTION_PATH || '/Actions',
+    contractorOnBehalfField: process.env.HALO_CONTRACTOR_ON_BEHALF_FIELD || 'on_behalf_of_id',
+    // Optional agent that contractor time is recorded under (e.g. a "Contractor Time" agent).
+    contractorAgentId: num(process.env.HALO_CONTRACTOR_AGENT_ID, 0),
   },
 
   // Who may enter time on behalf of others:
-  //  - Admins (by email) may act for any active agent.
-  //  - Members of these Halo teams may act for any active agent.
-  //  - A project's owner in Halo (the project ticket's agent) may act for agents on that project.
+  //  - Admins (by email) may act for anyone (agents and contractors).
+  //  - Members of these Halo teams may act for anyone.
+  //  - A project's owner in Halo (the project ticket's agent) may act for that project's task members.
   proxyAdminEmails: list(process.env.PROXY_ADMIN_EMAILS).map((e) => e.toLowerCase()),
   proxyHaloTeams: list(process.env.PROXY_HALO_TEAMS || 'Project Managers'),
   projectOwnersCanProxy: (process.env.PROJECT_OWNERS_CAN_PROXY || 'true') === 'true',

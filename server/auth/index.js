@@ -47,11 +47,11 @@ function createAuthRouter(halo) {
   } else {
     router.get('/login', async (req, res, next) => {
       try {
-        const agents = (await halo.listAgents()).filter((a) => !a.disabled);
+        const agents = (await halo.listPeople()).filter((a) => !a.disabled);
         const opts = agents.map((a) => `
           <form method="post" action="/login"><input type="hidden" name="email" value="${esc(a.email)}">
             <button class="user"><span class="avatar">${esc(initials(a.name))}</span>
-            <span><strong>${esc(a.name)}</strong><small>${esc(a.jobTitle)} · ${esc(a.teams.join(', ') || 'No team')}</small></span></button>
+            <span><strong>${esc(a.name)}</strong><small>${esc(a.jobTitle)} · ${esc(a.type === 'contractor' ? a.clientName : a.teams.join(', ') || 'No team')}</small></span></button>
           </form>`).join('');
         res.send(page('Sign in', `
           <p class="lead">Prototype sign-in. In production this page is replaced by Sparkhound Microsoft 365 sign-in.</p>
@@ -79,16 +79,16 @@ function createAuthRouter(halo) {
   return router;
 }
 
-/** Resolves req.agent (the signed-in user's Halo agent) or rejects. */
+/** Resolves req.agent: the signed-in user's Halo person (an agent, or a contractor user), or rejects. */
 function requireAgent(halo) {
   return async (req, res, next) => {
     try {
       const user = req.session.user;
       const wantsHtml = req.accepts(['html', 'json']) === 'html' && !req.originalUrl.startsWith('/api');
       if (!user) return wantsHtml ? res.redirect('/login') : res.status(401).json({ error: 'Not signed in' });
-      const agent = await halo.findAgentByEmail(user.email);
+      const agent = await halo.findPersonByEmail(user.email);
       if (!agent) {
-        const msg = `No active Halo agent account matches ${user.email}. Ask an administrator to check the agent's email in Halo.`;
+        const msg = `No active Halo agent or contractor account matches ${user.email}. Ask an administrator to check the email in Halo.`;
         return wantsHtml
           ? res.status(403).send(page('No Halo account', `<p class="lead">${esc(msg)}</p><form method="post" action="/logout"><button>Sign out</button></form>`))
           : res.status(403).json({ error: msg });

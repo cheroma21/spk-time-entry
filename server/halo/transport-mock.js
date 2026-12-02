@@ -29,6 +29,12 @@ class MockTransport {
       }
       return structuredClone(list);
     }
+    if (route === '/users') {
+      let list = fixtures.users.filter((u) => !query.client_id || u.client_id === Number(query.client_id));
+      const pageSize = Number(query.page_size) || 50;
+      const pageNo = Number(query.page_no) || 1;
+      return structuredClone({ record_count: list.length, users: list.slice((pageNo - 1) * pageSize, pageNo * pageSize) });
+    }
     if (route === '/projects') {
       const pageSize = Number(query.page_size) || 50;
       const pageNo = Number(query.page_no) || 1;
@@ -40,11 +46,12 @@ class MockTransport {
   }
 
   async post(p, body) {
-    if (p.toLowerCase() !== '/actions') throw new Error(`MockTransport: POST ${p} not implemented`);
+    // Any action-creating path is accepted, so a custom contractor on-behalf-of path can be tested.
+    if (!/actions/i.test(p)) throw new Error(`MockTransport: POST ${p} not implemented`);
     const actions = Array.isArray(body) ? body : [body];
     // Test hook: a note containing "#fail" simulates a Halo rejection so retry can be exercised.
     const bad = actions.find((a) => /#fail/i.test(a.note || ''));
-    const record = { at: new Date().toISOString(), method: 'POST', path: '/api/Actions', body: actions, ok: !bad };
+    const record = { at: new Date().toISOString(), method: 'POST', path: `/api${p}`, body: actions, ok: !bad };
     this._append(record);
     if (bad) {
       const err = new Error(`Halo rejected action for ticket ${bad.ticket_id} (simulated by #fail in note)`);

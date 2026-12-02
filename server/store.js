@@ -16,20 +16,20 @@ class Store {
     fs.renameSync(tmp, this.file);
   }
 
-  key(agentId, weekStart) { return `${agentId}:${weekStart}`; }
+  key(personId, weekStart) { return `${personId}:${weekStart}`; }
 
-  get(agentId, weekStart) {
-    return this.data.timesheets[this.key(agentId, weekStart)] || null;
+  get(personId, weekStart) {
+    return this.data.timesheets[this.key(personId, weekStart)] || null;
   }
 
   put(sheet) {
-    this.data.timesheets[this.key(sheet.agentId, sheet.weekStart)] = sheet;
+    this.data.timesheets[this.key(sheet.personId, sheet.weekStart)] = sheet;
     this._save();
     return sheet;
   }
 
-  listForAgent(agentId) {
-    return Object.values(this.data.timesheets).filter((s) => s.agentId === Number(agentId));
+  listForPerson(personId) {
+    return Object.values(this.data.timesheets).filter((s) => s.personId === String(personId));
   }
 }
 

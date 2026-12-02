@@ -82,11 +82,11 @@ const rowHasSynced = (row) => Object.values(row.cells).some(isSynced);
 // ---------- loading ----------
 async function init() {
   state.me = await api('/me');
-  const { agent } = state.me;
-  state.targetId = agent.id;
-  $('#userAvatar').textContent = initials(agent.name);
-  $('#userName').textContent = agent.name;
-  $('#userEmail').textContent = agent.email;
+  const { person } = state.me;
+  state.targetId = person.id;
+  $('#userAvatar').textContent = initials(person.name);
+  $('#userName').textContent = person.name;
+  $('#userEmail').textContent = person.type === 'contractor' ? `${person.email} · Contractor` : person.email;
   if (state.me.haloMode === 'mock') {
     $('#modeBadge').hidden = false;
     $('#modeBadge').textContent = 'Halo: mock';
@@ -95,18 +95,18 @@ async function init() {
   if (state.me.canProxy) {
     const people = await api('/people');
     const sel = $('#teammateSelect');
-    sel.innerHTML = people.map((p) => `<option value="${p.id}">${esc(p.name)}${p.isMe ? ' (me)' : ''}</option>`).join('');
-    sel.value = agent.id;
+    sel.innerHTML = people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.type === 'contractor' ? ' (contractor)' : ''}${p.isMe ? ' (me)' : ''}</option>`).join('');
+    sel.value = person.id;
     $('#teammateWrap').hidden = false;
   }
-  const params = new URLSearchParams(location.search);
-  await loadWeek(params.get('week') || todayIso());
+  // Always open on the current week.
+  await loadWeek(todayIso());
   route();
 }
 
 async function loadWeek(dateIso) {
   await flushSave();
-  const data = await api(`/timesheets?agentId=${state.targetId}&week=${dateIso}`);
+  const data = await api(`/timesheets?personId=${encodeURIComponent(state.targetId)}&week=${dateIso}`);
   state.sheet = data.sheet;
   state.dates = data.dates;
   state.weekStart = data.sheet.weekStart;
@@ -133,7 +133,7 @@ async function saveNow() {
   const { targetId, weekStart } = state;
   state.savePromise = (async () => {
     try {
-      const res = await api('/timesheets', { method: 'PUT', body: { agentId: targetId, weekStart, rows: state.sheet.rows } });
+      const res = await api('/timesheets', { method: 'PUT', body: { personId: targetId, weekStart, rows: state.sheet.rows } });
       if (state.weekStart === weekStart && state.targetId === targetId) {
         state.sheet.updatedAt = res.sheet.updatedAt;
         state.sheet.status = res.sheet.status;
@@ -259,7 +259,7 @@ function renderTotals() {
 
 function renderBanners() {
   const proxy = $('#proxyBanner');
-  const target = state.targetId !== state.me.agent.id;
+  const target = state.targetId !== state.me.person.id;
   proxy.hidden = !target;
   if (target) {
     const name = $('#teammateSelect').selectedOptions[0]?.textContent || 'this teammate';
@@ -487,7 +487,7 @@ $('#addRow').addEventListener('click', () => {
 });
 
 $('#copyLastWeek').addEventListener('click', async () => {
-  const prev = await api(`/timesheets?agentId=${state.targetId}&week=${addDays(state.weekStart, -7)}`);
+  const prev = await api(`/timesheets?personId=${encodeURIComponent(state.targetId)}&week=${addDays(state.weekStart, -7)}`);
   const allowed = new Set(state.projects.map((p) => p.id));
   const allowedTasks = new Set(state.projects.flatMap((p) => p.tasks.map((t) => t.id)));
   const rows = prev.sheet.rows.filter((r) => r.taskId && allowed.has(r.projectId) && allowedTasks.has(r.taskId));
@@ -519,7 +519,7 @@ $('#submitBtn').addEventListener('click', async () => {
   }).filter((x) => x.hours > 0);
   const total = pending.reduce((a, x) => a + x.hours, 0);
   if (!total && s.status !== 'error') return toast('There is no time to submit.', 'error');
-  const who = state.targetId === state.me.agent.id ? '' : ` for <strong>${esc($('#teammateSelect').selectedOptions[0].textContent)}</strong>`;
+  const who = state.targetId === state.me.person.id ? '' : ` for <strong>${esc($('#teammateSelect').selectedOptions[0].textContent)}</strong>`;
   const ok = await confirmDialog('Submit timesheet for approval?', `
     <p>Submit <strong>${formatDuration(total, { blank: false })}</strong>${who} for the week of ${fmtDate(state.weekStart, { month: 'short', day: 'numeric' })}. Entries are sent to the Halo tasks below. Once submitted, the week can't be edited here.</p>
     <table class="summary-table">${pending.map((x) => `<tr><td>${esc(x.name)}</td><td>${formatDuration(x.hours, { blank: false })}</td></tr>`).join('')}</table>
@@ -529,7 +529,7 @@ $('#submitBtn').addEventListener('click', async () => {
   btn.disabled = true;
   btn.textContent = 'Submitting…';
   try {
-    const res = await api('/timesheets/submit', { method: 'POST', body: { agentId: state.targetId, weekStart: state.weekStart } });
+    const res = await api('/timesheets/submit', { method: 'POST', body: { personId: state.targetId, weekStart: state.weekStart } });
     state.sheet = res.sheet;
     render();
     if (res.failed) toast(`${res.pushed} sent, ${res.failed} failed. See the entries marked in red.`, 'error');
@@ -548,13 +548,12 @@ $('#weekInput').addEventListener('change', (e) => { if (e.target.value) changeWe
 async function changeWeek(dateIso) {
   try {
     await loadWeek(dateIso);
-    try { history.replaceState(null, '', `?week=${state.weekStart}${location.hash}`); } catch { /* sandboxed */ }
   } catch (e) { toast(e.message, 'error'); }
 }
 
 $('#teammateSelect').addEventListener('change', async (e) => {
   await flushSave();
-  state.targetId = Number(e.target.value);
+  state.targetId = e.target.value;
   try { await loadWeek(state.weekStart); } catch (err) { toast(err.message, 'error'); }
 });
 
@@ -568,7 +567,7 @@ async function loadOutbox() {
   $('#outboxList').innerHTML = list.length ? list.map((r) => {
     const a = r.body[0] || {};
     return `<details class="outbox-item"><summary><span class="pill ${r.ok ? '' : 'err'}">${r.ok ? '200 OK' : 'REJECTED'}</span>
-      <code>${esc(r.method)} ${esc(r.path)}</code><span>ticket #${esc(a.ticket_id)} · agent ${esc(a.who_agentid)} · ${esc(a.timetaken)}h · ${esc((a.actionarrivaldate || '').slice(0, 10))}</span>
+      <code>${esc(r.method)} ${esc(r.path)}</code><span>ticket #${esc(a.ticket_id)} · ${a.on_behalf_of_name ? `contractor ${esc(a.on_behalf_of_name)} (on behalf of)` : `agent ${esc(a.who_agentid)}`} · ${esc(a.timetaken)}h · ${esc((a.actionarrivaldate || '').slice(0, 10))}</span>
       <span class="muted">${esc(new Date(r.at).toLocaleString())}</span></summary><pre>${esc(JSON.stringify(r.body, null, 2))}</pre></details>`;
   }).join('') : '<p class="hint">Nothing has been sent yet. Submit a timesheet to see the Halo requests here.</p>';
 }
